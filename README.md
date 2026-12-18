@@ -5,7 +5,7 @@ MP4 countdowns from videos, images, or YouTube links.
 ## Run
 
 - Download `countdown_generator.run` from the [latest release](https://github.com/FreGeh/hadikino_countdown/releases/latest).
-- Linux x86-64 with `xz`.
+- you need Linux x86-64 with `xz`.
 
 ```sh
 chmod +x countdown_generator.run
