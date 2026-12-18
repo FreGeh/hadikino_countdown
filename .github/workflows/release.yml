@@ -17,19 +17,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Fetch and verify runtimes
-        run: python3 packaging/fetch-linux.py "$RUNNER_TEMP/runtimes"
-
       - name: Build executable
-        run: |
-          runtime="$RUNNER_TEMP/runtimes"
-          python3 -m pip download --only-binary=:all: --python-version 3.13 \
-            --implementation cp --abi cp313 --platform manylinux_2_28_x86_64 \
-            --platform manylinux2014_x86_64 --dest "$runtime/wheels" -r requirements.txt
-          export PIP_NO_INDEX=1 PIP_FIND_LINKS="$runtime/wheels"
-          packaging/build-linux.sh "$runtime/python.tar.gz" "$runtime/ffmpeg.tar.xz" \
-            "$runtime/deno.zip" "$runtime/deno-LICENSE.md"
-          cp "$runtime/bundle-sources.md" dist/
+        run: python3 packaging/build-linux.py
 
       - name: Test MP4 export
         run: |
@@ -45,10 +34,6 @@ jobs:
           env -i PATH="$work/bin" HOME="$work" ./HaDiKino-linux-x86_64.run cli \
             --input test.png --duration 1 --output test.mp4
           test -s test.mp4
-
-      - name: Write checksum
-        working-directory: dist
-        run: sha256sum HaDiKino-linux-x86_64.run > HaDiKino-linux-x86_64.run.sha256
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

@@ -7,7 +7,6 @@ import socket
 import sys
 import time
 import webbrowser
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event, Lock, Thread
@@ -24,10 +23,10 @@ from sources import MAX_UPLOAD, download, inspect, preview, save_asset, youtube_
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD
 workspace = TemporaryDirectory(prefix="hadikino-")
-worker = ThreadPoolExecutor(max_workers=1)
 lock = Lock()
 jobs = {}
 ACTIVE = {"importing", "rendering", "stopping"}
+BUSY = "An import or render is already running. Try again when it finishes."
 ASSET_LIMIT = 8 * 1024 * 1024
 RETENTION = 6 * 3600
 
@@ -99,7 +98,6 @@ def run_job(job, task, failure_state, *args):
 
     with lock:
         cancel = job.pop("cancel", None)
-        job.pop("future", None)
         if cancel and cancel.is_set():
             result = {"state": "stopped"}
         job.update(result, updated=time.monotonic())
@@ -125,13 +123,16 @@ def create_job():
         except ValueError as exc:
             return {"error": str(exc)}, 400
     with lock:
+        if any(job["state"] in ACTIVE for job in jobs.values()):
+            return {"error": BUSY}, 503
         now = time.monotonic()
         for key, old in list(jobs.items()):
-            if old["state"] not in ACTIVE and now - old["updated"] > RETENTION:
+            if now - old["updated"] > RETENTION:
                 shutil.rmtree(old["directory"], ignore_errors=True)
                 del jobs[key]
-        if len(jobs) >= 24 or sum(j["state"] in ACTIVE for j in jobs.values()) >= 4:
-            return {"error": "The server is busy. Try again later."}, 503
+        if len(jobs) >= 24:
+            oldest = min(jobs, key=lambda key: jobs[key]["updated"])
+            shutil.rmtree(jobs.pop(oldest)["directory"], ignore_errors=True)
         key = uuid4().hex
         directory = Path(workspace.name) / key
         directory.mkdir()
@@ -139,10 +140,10 @@ def create_job():
     try:
         if upload:
             upload.save(directory / "upload")
-        worker.submit(run_job, job, acquire, "failed", url)
-    except OSError as exc:
+        Thread(target=run_job, args=(job, acquire, "failed", url)).start()
+    except (OSError, RuntimeError) as exc:
         update(job, state="failed", error=str(exc))
-        return {"error": "Could not save the upload."}, 500
+        return {"error": "Could not start the import."}, 500
     return {"id": key}, 202
 
 
@@ -176,15 +177,20 @@ def start_render(key):
         cfg = settings(request.get_json(silent=True))
         with lock:
             job = find_job(key)
-            if not job.get("media") or job["state"] in ACTIVE:
+            if any(item["state"] in ACTIVE for item in jobs.values()):
+                return {"error": BUSY}, 503
+            if not job.get("media"):
                 return {"error": "The source is not ready to render."}, 409
-            if sum(item["state"] in ACTIVE for item in jobs.values()) >= 4:
-                return {"error": "The server is busy. Try again later."}, 503
             timing(job["media"], cfg)
-            cancel = Event()
-            job.update(state="rendering", progress=0, cancel=cancel)
+            worker = Thread(target=run_job, args=(job, export, "render_failed", cfg))
+            job.update(state="rendering", progress=0, cancel=Event())
             job.pop("error", None)
-            job["future"] = worker.submit(run_job, job, export, "render_failed", cfg)
+            try:
+                worker.start()
+            except RuntimeError as exc:
+                job.update(state="render_failed", error=str(exc))
+                job.pop("cancel")
+                return {"error": "Could not start rendering."}, 500
     except ValueError as exc:
         return {"error": str(exc)}, 400
     return {"state": "rendering"}, 202
@@ -197,10 +203,6 @@ def stop_render(key):
         if job["state"] == "rendering":
             job["cancel"].set()
             job["state"] = "stopping"
-            if job["future"].cancel():
-                job["state"] = "stopped"
-                job.pop("future")
-                job.pop("cancel")
         return {"state": job["state"]}
 
 

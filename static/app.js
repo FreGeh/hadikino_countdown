@@ -45,9 +45,9 @@ function postForm(url, field, value) {
   return api(url, { method: 'POST', body });
 }
 
-async function poll(activeStates, onUpdate) {
+async function poll(id, activeStates, onUpdate) {
   for (;;) {
-    const info = await api(`/jobs/${job}`);
+    const info = await api(`/jobs/${id}`);
     if (info.error) throw new Error(info.error);
     onUpdate?.(info);
     if (!activeStates.includes(info.state)) return info;
@@ -63,14 +63,13 @@ function setBusy(value) {
 
 async function acquire(field, value) {
   if (busy) return;
-  media = null;
   setBusy(true);
-  exportLink.hidden = progress.hidden = true;
   status.textContent = field === 'url' ? 'Importing from YouTube…' : 'Uploading and reading media…';
-  paint();
   try {
-    ({ id: job } = await postForm('/jobs', field, value));
-    const info = await poll(['importing']);
+    const { id } = await postForm('/jobs', field, value);
+    const info = await poll(id, ['importing']);
+    job = id;
+    exportLink.hidden = progress.hidden = true;
     background.src = `/jobs/${job}/preview.jpg`;
     media = info;
     duration.required = info.kind === 'image';
@@ -91,9 +90,6 @@ form.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (busy || !media) return;
   setBusy(true);
-  exportLink.hidden = true;
-  progress.hidden = false;
-  progress.value = 0;
   status.textContent = 'Rendering…';
   try {
     await api(`/jobs/${job}/render`, {
@@ -101,8 +97,11 @@ form.addEventListener('submit', async (event) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(settings()),
     });
+    exportLink.hidden = true;
+    progress.hidden = false;
+    progress.value = 0;
     stopButton.disabled = false;
-    const result = await poll(['rendering', 'stopping'], (info) => {
+    const result = await poll(job, ['rendering', 'stopping'], (info) => {
       progress.value = info.progress ?? 0;
       status.textContent = info.state === 'stopping' ? 'Stopping…' : `Rendering… ${progress.value}%`;
     });
