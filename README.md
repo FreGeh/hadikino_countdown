@@ -4,7 +4,7 @@ MP4 countdowns from videos, images, or YouTube links.
 
 ## Run
 
-- Download `HaDiKino-linux-x86_64.run` from **Releases**.
+- Download `HaDiKino-linux-x86_64.run` from the [latest release](https://github.com/FreGeh/hadikino_countdown/releases/latest).
 - Linux x86-64 with `xz`.
 
 ```sh
