@@ -1,0 +1,26 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "preset": "veryfast",
+  "duration": null,
+  "background_start": 0.18,
+  "background_curve": "ease-in",
+  "audio_start": 0.05,
+  "audio_curve": "linear",
+  "countdown": {
+    "font": "DejaVuSans-Bold.ttf", "color": "#ffffff", "size": 0.20,
+    "x": 0.50, "y": 0.53
+  },
+  "heading": {
+    "text": "The film starts in",
+    "font": "DejaVuSans-Bold.ttf", "color": "#ffffff", "size": 0.05,
+    "x": 0.50, "y": 0.33
+  },
+  "logos": {
+    "top-left": {"file": "", "width": 0.10, "margin": 0.035},
+    "top-right": {"file": "", "width": 0.10, "margin": 0.035},
+    "bottom-left": {"file": "", "width": 0.10, "margin": 0.035},
+    "bottom-right": {"file": "Bark3Logo_white.png", "width": 0.10, "margin": 0.035}
+  }
+}

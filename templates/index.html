@@ -1,0 +1,125 @@
+{% macro select(label, name, options, current, allow_empty=false) %}
+  <label>{{ label }}
+    <select name="{{ name }}">
+      {% if allow_empty %}<option value="">None</option>{% endif %}
+      {% for option in options %}
+      <option value="{{ option }}"{% if option == current %} selected{% endif %}>{{ option }}</option>
+      {% endfor %}
+    </select>
+  </label>
+{% endmacro %}
+{% macro number(label, name, value, min, max, step='any') %}
+  <label>{{ label }} <input name="{{ name }}" type="number" value="{{ value }}"
+    min="{{ min }}" max="{{ max }}" step="{{ step }}" required></label>
+{% endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HaDiKino Countdown Generator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body>
+<main>
+  <h1>HaDiKino Countdown Generator</h1>
+  <div class="workspace">
+    <div>
+      <label id="drop">Drop a video or image here
+        <input id="upload" type="file" accept="video/*,image/*,.mkv,.avi">
+      </label>
+      <form id="import">
+        <label for="youtube">YouTube URL</label>
+        <div class="inline">
+          <input id="youtube" type="url" required placeholder="https://youtu.be/…">
+          <button>Import</button>
+        </div>
+      </form>
+      <fieldset id="asset-uploads">
+        <legend>Assets</legend>
+        <div class="grid">
+          <label>Logo corner
+            <select id="logo-corner">
+              {% for corner in settings.logos %}
+              <option value="{{ corner }}">{{ corner|replace('-', ' ')|capitalize }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Upload logo <input id="logo-upload" type="file" accept=".png,.jpg,.jpeg,.webp"></label>
+          <label>Font for
+            <select id="font-layer">
+              <option value="countdown">Countdown</option>
+              <option value="heading">Heading</option>
+            </select>
+          </label>
+          <label>Upload font <input id="font-upload" type="file" accept=".ttf,.otf"></label>
+        </div>
+        <p id="asset-status" role="status" hidden></p>
+      </fieldset>
+      <form id="settings">
+        <label>Heading <input name="heading.text" maxlength="160" value="{{ settings.heading.text }}"></label>
+        <label>Duration (seconds)
+          <input name="duration" type="number" min=".1" max="3599" step="any"
+                 value="{{ settings.duration if settings.duration is not none else '' }}" placeholder="Use video duration">
+        </label>
+        <div class="actions">
+          <button id="render" disabled>Render MP4</button>
+          <button id="stop" type="button" disabled>Stop rendering</button>
+        </div>
+        <details>
+          <summary>Appearance and output</summary>
+          <fieldset>
+            <legend>Output</legend>
+            <div class="grid">
+              {{ number('Width (px)', 'width', settings.width, 64, 3840, 2) }}
+              {{ number('Height (px)', 'height', settings.height, 64, 3840, 2) }}
+              {{ number('Frames per second', 'fps', settings.fps, 1, 60, 1) }}
+              {{ select('Encoding speed', 'preset', presets, settings.preset) }}
+            </div>
+          </fieldset>
+          {% for effect, label in [('background', 'Background opacity'), ('audio', 'Audio volume')] %}
+          <fieldset>
+            <legend>{{ label }}</legend>
+            <div class="grid">
+              {{ number('Initial level (0–1)', effect ~ '_start', settings[effect ~ '_start'], 0, 1) }}
+              {{ select('Curve', effect ~ '_curve', curves, settings[effect ~ '_curve']) }}
+            </div>
+          </fieldset>
+          {% endfor %}
+          {% for layer in ['heading', 'countdown'] %}
+          <fieldset>
+            <legend>{{ layer|capitalize }}</legend>
+            <div class="grid">
+              {{ select('Font', layer ~ '.font', fonts, settings[layer].font) }}
+              <label>Color <input type="color" name="{{ layer }}.color" value="{{ settings[layer].color }}"></label>
+              {{ number('Size (fraction of height)', layer ~ '.size', settings[layer].size, 0.01, 0.8) }}
+              {{ number('Horizontal center (0–1)', layer ~ '.x', settings[layer].x, 0, 1) }}
+              {{ number('Vertical center (0–1)', layer ~ '.y', settings[layer].y, 0, 1) }}
+            </div>
+          </fieldset>
+          {% endfor %}
+          {% for corner, logo in settings.logos.items() %}
+          <fieldset>
+            <legend>{{ corner|replace('-', ' ')|capitalize }} logo</legend>
+            <div class="grid">
+              {{ select('Logo', 'logos.' ~ corner ~ '.file', logos, logo.file, true) }}
+              {{ number('Width (fraction of output)', 'logos.' ~ corner ~ '.width', logo.width, 0.01, 0.5) }}
+              {{ number('Margin (fraction of shorter side)', 'logos.' ~ corner ~ '.margin', logo.margin, 0, 0.25) }}
+            </div>
+          </fieldset>
+          {% endfor %}
+        </details>
+      </form>
+    </div>
+    <div>
+      <canvas id="preview" width="640" height="360" aria-label="Countdown layout preview"></canvas>
+      <label class="preview-position">Preview position <input id="seek" type="range" min="0" max="1" step=".01" value="0"></label>
+      <p id="status" role="status">Choose a background to begin.</p>
+      <progress id="progress" max="100" value="0" aria-label="Rendering progress" hidden></progress>
+      <a id="download" hidden>Download MP4</a>
+    </div>
+  </div>
+</main>
+</body>
+</html>

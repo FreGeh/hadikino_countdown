@@ -1,0 +1,80 @@
+name: Linux executable
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Fetch and verify runtimes
+        run: python3 packaging/fetch-linux.py "$RUNNER_TEMP/runtimes"
+
+      - name: Build executable
+        run: |
+          runtime="$RUNNER_TEMP/runtimes"
+          python3 -m pip download --only-binary=:all: --python-version 3.13 \
+            --implementation cp --abi cp313 --platform manylinux_2_28_x86_64 \
+            --platform manylinux2014_x86_64 --dest "$runtime/wheels" -r requirements.txt
+          export PIP_NO_INDEX=1 PIP_FIND_LINKS="$runtime/wheels"
+          packaging/build-linux.sh "$runtime/python.tar.gz" "$runtime/ffmpeg.tar.xz" \
+            "$runtime/deno.zip" "$runtime/deno-LICENSE.md"
+          cp "$runtime/bundle-sources.md" dist/
+
+      - name: Test MP4 export
+        run: |
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cp dist/HaDiKino-linux-x86_64.run "$work/"
+          cp assets/logos/Bark3Logo_white.png "$work/test.png"
+          cd "$work"
+          mkdir bin
+          for tool in uname mktemp awk tail tar xz rm; do
+            ln -s "$(command -v "$tool")" "bin/$tool"
+          done
+          env -i PATH="$work/bin" HOME="$work" ./HaDiKino-linux-x86_64.run cli \
+            --input test.png --duration 1 --output test.mp4
+          test -s test.mp4
+
+      - name: Write checksum
+        working-directory: dist
+        run: sha256sum HaDiKino-linux-x86_64.run > HaDiKino-linux-x86_64.run.sha256
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: hadikino-linux-x86_64
+          path: |
+            dist/HaDiKino-linux-x86_64.run
+            dist/HaDiKino-linux-x86_64.run.sha256
+            dist/bundle-sources.md
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: hadikino-linux-x86_64
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            "$RELEASE_TAG" HaDiKino-linux-x86_64.run HaDiKino-linux-x86_64.run.sha256 bundle-sources.md
