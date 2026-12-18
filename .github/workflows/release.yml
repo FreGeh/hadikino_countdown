@@ -24,14 +24,14 @@ jobs:
         run: |
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
-          cp dist/HaDiKino-linux-x86_64.run "$work/"
+          cp dist/countdown_generator.run "$work/"
           cp assets/logos/Bark3Logo_white.png "$work/test.png"
           cd "$work"
           mkdir bin
           for tool in uname mktemp awk tail tar xz rm; do
             ln -s "$(command -v "$tool")" "bin/$tool"
           done
-          env -i PATH="$work/bin" HOME="$work" ./HaDiKino-linux-x86_64.run cli \
+          env -i PATH="$work/bin" HOME="$work" ./countdown_generator.run cli \
             --input test.png --duration 1 --output test.mp4
           test -s test.mp4
 
@@ -39,8 +39,8 @@ jobs:
         with:
           name: hadikino-linux-x86_64
           path: |
-            dist/HaDiKino-linux-x86_64.run
-            dist/HaDiKino-linux-x86_64.run.sha256
+            dist/countdown_generator.run
+            dist/countdown_generator.run.sha256
             dist/bundle-sources.md
           if-no-files-found: error
           compression-level: 0
@@ -62,4 +62,4 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           gh release create --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
-            "$RELEASE_TAG" HaDiKino-linux-x86_64.run HaDiKino-linux-x86_64.run.sha256 bundle-sources.md
+            "$RELEASE_TAG" countdown_generator.run countdown_generator.run.sha256 bundle-sources.md

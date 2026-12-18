@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 PROJECT = Path(__file__).resolve().parent.parent
-EXECUTABLE = "HaDiKino-linux-x86_64.run"
+EXECUTABLE = "countdown_generator.run"
 FFMPEG_API = "https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds"
 PYTHON = "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
 DENO = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-unknown-linux-gnu.zip"
